@@ -4,9 +4,9 @@ from src.schema import Users, UserResponse
 from fastapi import APIRouter, Response, status ,HTTPException, Depends
 from sqlalchemy.orm import Session
 from src.utility import hash_pwd
-from src.main import get_db
+from src.db import get_db
 
-app =APIRouter()
+app =APIRouter(tags=['Users'])
 
 @app.post("/users" , status_code=201, response_description="Successfully created user", response_model=UserResponse)
 def create_user(user:Users , db:Session = Depends(get_db)):

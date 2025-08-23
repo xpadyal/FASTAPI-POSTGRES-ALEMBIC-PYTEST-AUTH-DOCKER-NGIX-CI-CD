@@ -1,0 +1,48 @@
+import jwt
+from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi.security import OAuth2PasswordBearer
+
+from jwt.exceptions import InvalidTokenError
+from datetime import datetime, timedelta, timezone
+from typing import Annotated, Optional
+from src.schema import TokenData
+
+
+# to get a string like this run:
+# openssl rand -hex 32
+SECRET_KEY = "09d25e094faa6ca2556c818166b7a9563b93f7099f6f0f4caa6cf63b88e8d3e7"
+ALGORITHM = "HS256"
+ACCESS_TOKEN_EXPIRE_MINUTES = 30
+
+def create_access_token(data: dict, expires_delta: timedelta | None = None):
+    to_encode = data.copy()
+
+    if expires_delta:
+        expire = datetime.now(timezone.utc) + expires_delta
+    else:
+        expire = datetime.now(timezone.utc) + timedelta(minutes=15)
+    
+    to_encode.update({"exp": expire})
+    encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+    return encoded_jwt
+
+def verify_access_token(token:str, cred_exception):
+    try:
+        payload = jwt.decode(token,SECRET_KEY,ALGORITHM)
+        
+        id = payload.get("user_id")  # This is int from database
+        
+        if not id:
+            raise cred_exception
+        
+        token_data = TokenData(id=str(id))  # Convert to string for TokenData
+        return token_data
+        
+    except InvalidTokenError:
+        raise cred_exception
+    
+def get_current_user(token:str= Depends(OAuth2PasswordBearer(tokenUrl='login'))):
+    creds_exc = HTTPException(status_code=401, detail="Could not validate", headers={"WWW-Authenticate": "Bearer"})
+
+    return verify_access_token(token=token,cred_exception=creds_exc)
+
